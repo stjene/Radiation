@@ -2,38 +2,57 @@
 <html lang="nl">
 <head>
     <meta charset="UTF-8">
-    <title>Live State & Avg Grafiek</title>
+    <title>Live State & Avg Grafiek (Met Historiek)</title>
     <script src="https://jsdelivr.net"></script>
+    <style>
+        body { font-family: sans-serif; margin: 20px; }
+        .container { width: 90%; max-width: 800px; margin: auto; }
+        .controls { margin-top: 15px; text-align: right; }
+        button { padding: 8px 12px; cursor: pointer; background: #f44336; color: white; border: none; border-radius: 4px; }
+        button:hover { background: #d32f2f; }
+    </style>
 </head>
 <body>
 
-    <div style="width: 90%; max-width: 800px; margin: auto;">
+    <div class="container">
         <canvas id="mijnGrafiek"></canvas>
+        <div class="controls">
+            <button onclick="wisHistoriek()">Historiek wissen</button>
+        </div>
     </div>
 
     <script>
+        const STORAGE_KEY = 'grafiek_historiek_data';
+        const MAX_PUNTEN = 60; // Bewaar maximaal de laatste 60 minuten (1 uur)
+
+        // 1. Laad eventuele opgeslagen data uit localStorage bij het opstarten
+        let opgeslagenData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+            labels: [],
+            state: [],
+            avg: []
+        };
+
+        // 2. Initialiseer de grafiek met de geladen data
         const ctx = document.getElementById('mijnGrafiek').getContext('2d');
-        
-        // 1. Initialiseer de grafiek met twee datasets (blauw en rood)
         const mijnGrafiek = new Chart(ctx, {
             type: 'line',
             data: {
-                labels: [], // Tijdstippen op de X-as
+                labels: opgeslagenData.labels,
                 datasets: [
                     {
                         label: 'State',
-                        data: [],
-                        borderColor: 'rgb(54, 162, 235)', // Blauwe lijn
+                        data: opgeslagenData.state,
+                        borderColor: 'rgb(54, 162, 235)', // Blauw
                         backgroundColor: 'rgba(54, 162, 235, 0.2)',
                         tension: 0.2,
                         fill: false
                     },
                     {
                         label: 'Gemiddelde (Avg)',
-                        data: [],
-                        borderColor: 'rgb(255, 99, 132)', // Rode lijn
+                        data: opgeslagenData.avg,
+                        borderColor: 'rgb(255, 99, 132)', // Rood
                         backgroundColor: 'rgba(255, 99, 132, 0.2)',
-                        borderDash:, // Optioneel: maakt van het gemiddelde een stippellijn
+                        borderDash:,
                         tension: 0.2,
                         fill: false
                     }
@@ -41,45 +60,55 @@
             },
             options: {
                 responsive: true,
+                animation: false, // Voorkomt onnodige animatie bij elke minuut-update
                 scales: {
-                    y: { 
-                        beginAtZero: false // Zet op true als je wilt dat de Y-as altijd bij 0 start
-                    }
+                    y: { beginAtZero: false }
                 }
             }
         });
 
-        // 2. Haal elke minuut de JSON op en werk beide lijnen bij
+        // 3. Functie om nieuwe JSON op te halen, bij te werken en op te slaan
         async function updateGrafiek() {
             try {
                 // Vervang 'jouw-data.json' door het juiste pad of de URL
                 const response = await fetch('sensor.json?t=' + new Date().getTime());
                 const jsonData = await response.json();
 
-                // Huidige tijd ophalen voor de X-as (bijv. 14:05)
                 const huidigeTijd = new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
-
-                // Zet de tekst-strings uit je JSON om naar getallen
                 const stateWaarde = parseFloat(jsonData.state);
                 const avgWaarde = parseFloat(jsonData.avg);
 
-                // Voeg tijd en nieuwe waarden toe aan de arrays
-                mijnGrafiek.data.labels.push(huidigeTijd);
-                mijnGrafiek.data.datasets[0].data.push(stateWaarde); // Datasets[0] = Blauw (State)
-                mijnGrafiek.data.datasets[1].data.push(avgWaarde);   // Datasets[1] = Rood (Avg)
+                // Voeg nieuwe data toe aan de arrays
+                opgeslagenData.labels.push(huidigeTijd);
+                opgeslagenData.state.push(stateWaarde);
+                opgeslagenData.avg.push(avgWaarde);
 
-                // Houd maximaal 30 datapunten (30 minuten) zichtbaar
-                if (mijnGrafiek.data.labels.length > 30) {
-                    mijnGrafiek.data.labels.shift();
-                    mijnGrafiek.data.datasets[0].data.shift();
-                    mijnGrafiek.data.datasets[1].data.shift();
+                // Verwijder oudste meetpunt als we boven het maximum zitten
+                if (opgeslagenData.labels.length > MAX_PUNTEN) {
+                    opgeslagenData.labels.shift();
+                    opgeslagenData.state.shift();
+                    opgeslagenData.avg.shift();
                 }
+
+                // Sla het bijgewerkte object op in localStorage
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(opgeslagenData));
 
                 // Werk de grafiek bij op het scherm
                 mijnGrafiek.update();
 
             } catch (error) {
-                console.error('Fout bij het ophalen of verwerken van de JSON:', error);
+                console.error('Fout bij het ophalen of opslaan van de JSON:', error);
+            }
+        }
+
+        // 4. Functie om de opgeslagen historiek handmatig te legen
+        function wisHistoriek() {
+            if (confirm('Weet je zeker dat je alle bewaarde meetpunten wilt wissen?')) {
+                localStorage.removeItem(STORAGE_KEY);
+                opgeslagenData.labels.length = 0;
+                opgeslagenData.state.length = 0;
+                opgeslagenData.avg.length = 0;
+                mijnGrafiek.update();
             }
         }
 
