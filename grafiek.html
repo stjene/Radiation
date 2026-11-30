@@ -53,7 +53,7 @@
         async function updateGrafiek() {
             try {
                 // Vervang 'jouw-data.json' door het juiste pad of de URL
-                const response = await fetch('jouw-data.json?t=' + new Date().getTime());
+                const response = await fetch('sensor.json?t=' + new Date().getTime());
                 const jsonData = await response.json();
 
                 // Huidige tijd ophalen voor de X-as (bijv. 14:05)
