@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>Live State & Avg Grafiek</title>
+    <script src="https://jsdelivr.net"></script>
+</head>
+<body>
+
+    <div style="width: 90%; max-width: 800px; margin: auto;">
+        <canvas id="mijnGrafiek"></canvas>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('mijnGrafiek').getContext('2d');
+        
+        // 1. Initialiseer de grafiek met twee datasets (blauw en rood)
+        const mijnGrafiek = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [], // Tijdstippen op de X-as
+                datasets: [
+                    {
+                        label: 'State',
+                        data: [],
+                        borderColor: 'rgb(54, 162, 235)', // Blauwe lijn
+                        backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                        tension: 0.2,
+                        fill: false
+                    },
+                    {
+                        label: 'Gemiddelde (Avg)',
+                        data: [],
+                        borderColor: 'rgb(255, 99, 132)', // Rode lijn
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        borderDash:, // Optioneel: maakt van het gemiddelde een stippellijn
+                        tension: 0.2,
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: { 
+                        beginAtZero: false // Zet op true als je wilt dat de Y-as altijd bij 0 start
+                    }
+                }
+            }
+        });
+
+        // 2. Haal elke minuut de JSON op en werk beide lijnen bij
+        async function updateGrafiek() {
+            try {
+                // Vervang 'jouw-data.json' door het juiste pad of de URL
+                const response = await fetch('jouw-data.json?t=' + new Date().getTime());
+                const jsonData = await response.json();
+
+                // Huidige tijd ophalen voor de X-as (bijv. 14:05)
+                const huidigeTijd = new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+
+                // Zet de tekst-strings uit je JSON om naar getallen
+                const stateWaarde = parseFloat(jsonData.state);
+                const avgWaarde = parseFloat(jsonData.avg);
+
+                // Voeg tijd en nieuwe waarden toe aan de arrays
+                mijnGrafiek.data.labels.push(huidigeTijd);
+                mijnGrafiek.data.datasets[0].data.push(stateWaarde); // Datasets[0] = Blauw (State)
+                mijnGrafiek.data.datasets[1].data.push(avgWaarde);   // Datasets[1] = Rood (Avg)
+
+                // Houd maximaal 30 datapunten (30 minuten) zichtbaar
+                if (mijnGrafiek.data.labels.length > 30) {
+                    mijnGrafiek.data.labels.shift();
+                    mijnGrafiek.data.datasets[0].data.shift();
+                    mijnGrafiek.data.datasets[1].data.shift();
+                }
+
+                // Werk de grafiek bij op het scherm
+                mijnGrafiek.update();
+
+            } catch (error) {
+                console.error('Fout bij het ophalen of verwerken van de JSON:', error);
+            }
+        }
+
+        // Start direct en herhaal elke 60 seconden
+        updateGrafiek();
+        setInterval(updateGrafiek, 60000);
+    </script>
+
+</body>
+</html>
