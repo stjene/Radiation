@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>Live Server Grafiek</title>
+    <script src="https://jsdelivr.net"></script>
+</head>
+<body>
+
+    <div style="width: 90%; max-width: 900px; margin: auto;">
+        <canvas id="mijnGrafiek"></canvas>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('mijnGrafiek').getContext('2d');
+        
+        const mijnGrafiek = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'State',
+                        data: [],
+                        borderColor: 'rgb(54, 162, 235)', // Blauw
+                        backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                        pointRadius: 2,
+                        tension: 0.2,
+                        fill: false
+                    },
+                    {
+                        label: 'Gemiddelde (Avg)',
+                        data: [],
+                        borderColor: 'rgb(255, 99, 132)', // Rood
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        borderDash:,
+                        pointRadius: 0, // Geen bolletjes op de gemiddelde lijn voor een strakker beeld
+                        tension: 0.2,
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                animation: false,
+                scales: {
+                    y: { beginAtZero: false }
+                }
+            }
+        });
+
+        async function haalServerDataOp() {
+            try {
+                const response = await fetch('update.php?t=' + new Date().getTime());
+                const serverData = await response.json();
+
+                // Overschrijf de grafiekdata met de centrale historiek van de server
+                mijnGrafiek.data.labels = serverData.labels;
+                mijnGrafiek.data.datasets.data = serverData.state;
+                mijnGrafiek.data.datasets.data = serverData.avg;
+
+                mijnGrafiek.update();
+            } catch (error) {
+                console.error('Fout bij het ophalen van de serverdata:', error);
+            }
+        }
+
+        // Direct uitvoeren bij laden en daarna elke 60 seconden
+        haalServerDataOp();
+        setInterval(haalServerDataOp, 60000);
+    </script>
+
+</body>
+</html>
